@@ -1,0 +1,193 @@
+{
+  "name": "file-bundle",
+  "displayName": "File Bundle",
+  "description": "Native TreeView: drag-and-drop files, then bundle contents into one text output.",
+  "version": "0.1.0",
+  "publisher": "your-name",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:fileBundleView",
+    "onCommand:fileBundle.addFiles",
+    "onCommand:fileBundle.clear",
+    "onCommand:fileBundle.remove",
+    "onCommand:fileBundle.generateOutput",
+    "onCommand:fileBundle.copyOutput",
+    "onCommand:fileBundle.exportOutput",
+    "onCommand:fileBundle.addToBundle"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "fileBundle",
+          "title": "File Bundle",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "fileBundle": [
+        {
+          "id": "fileBundleView",
+          "name": "Bundle"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "fileBundleView",
+        "contents": "Drop files here or right-click in Explorer and choose 'Add to File Bundle'.\\n\\n[$(add) Add Files](command:fileBundle.addFiles)\\n\\n[$(copy) Copy to Clipboard](command:fileBundle.copyOutput)\\n\\n[$(output) Generate Output](command:fileBundle.generateOutput)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "fileBundle.addFiles",
+        "title": "Add Files...",
+        "icon": "$(add)"
+      },
+      {
+        "command": "fileBundle.clear",
+        "title": "Clear All",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "fileBundle.remove",
+        "title": "Remove",
+        "icon": "$(close)"
+      },
+      {
+        "command": "fileBundle.generateOutput",
+        "title": "Generate Output",
+        "icon": "$(output)"
+      },
+      {
+        "command": "fileBundle.copyOutput",
+        "title": "Copy to Clipboard",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "fileBundle.exportOutput",
+        "title": "Export to File...",
+        "icon": "$(export)"
+      },
+      {
+        "command": "fileBundle.addToBundle",
+        "title": "Add to File Bundle"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "fileBundle.addFiles",
+          "when": "view == fileBundleView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fileBundle.copyOutput",
+          "when": "view == fileBundleView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "fileBundle.generateOutput",
+          "when": "view == fileBundleView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "fileBundle.exportOutput",
+          "when": "view == fileBundleView",
+          "group": "1_output@1"
+        },
+        {
+          "command": "fileBundle.clear",
+          "when": "view == fileBundleView",
+          "group": "2_manage@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "fileBundle.remove",
+          "when": "view == fileBundleView && viewItem == fileBundleItem",
+          "group": "inline"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "fileBundle.addToBundle",
+          "when": "!explorerResourceIsFolder",
+          "group": "7_modification"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "fileBundle.addToBundle",
+          "group": "1_close"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "File Bundle",
+      "properties": {
+        "fileBundle.maxBytesPerFile": {
+          "type": "number",
+          "default": 1000000,
+          "minimum": 0,
+          "description": "Max bytes per file to inline. 0 = unlimited."
+        },
+        "fileBundle.binaryMode": {
+          "type": "string",
+          "default": "skip",
+          "enum": [
+            "skip",
+            "base64"
+          ],
+          "description": "How to handle binary files."
+        },
+        "fileBundle.labelStyle": {
+          "type": "string",
+          "default": "relative",
+          "enum": [
+            "relative",
+            "basename",
+            "full"
+          ],
+          "description": "How to print the file name in the fence header."
+        },
+        "fileBundle.outputTarget": {
+          "type": "string",
+          "default": "editor",
+          "enum": [
+            "editor",
+            "outputChannel"
+          ],
+          "description": "Where to show generated output (native)."
+        },
+        "fileBundle.preamble": {
+          "type": "string",
+          "default": "",
+          "description": "Optional text inserted at the beginning of the output."
+        },
+        "fileBundle.postamble": {
+          "type": "string",
+          "default": "",
+          "description": "Optional text appended at the end of the output."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "@types/vscode": "^1.106.0",
+    "typescript": "^5.6.3"
+  }
+}
