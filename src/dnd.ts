@@ -1,8 +1,9 @@
 import * as vscode from 'vscode';
 import { BundleModel } from './model';
+import { BundleGroupTreeItem, BundleTreeItem, BundleTreeNode } from './tree';
 
 /** Drag-and-drop controller for the native TreeView. */
-export class BundleDragAndDropController implements vscode.TreeDragAndDropController<vscode.TreeItem> {
+export class BundleDragAndDropController implements vscode.TreeDragAndDropController<BundleTreeNode> {
   // Accepted MIME types. resourceurls is used internally by VS Code Explorer.
   dropMimeTypes = [
     'text/uri-list',                                    // Drag from VS Code Explorer
@@ -18,7 +19,7 @@ export class BundleDragAndDropController implements vscode.TreeDragAndDropContro
   }
 
   async handleDrop(
-    _target: vscode.TreeItem | undefined,
+    target: BundleTreeNode | undefined,
     dataTransfer: vscode.DataTransfer,
     _token: vscode.CancellationToken
   ): Promise<void> {
@@ -35,7 +36,7 @@ export class BundleDragAndDropController implements vscode.TreeDragAndDropContro
     }
 
     // 2) "files" from external drag sources
-    dataTransfer.forEach((item, mime) => {
+    dataTransfer.forEach((item: vscode.DataTransferItem) => {
       const f = item.asFile();
       if (f?.uri) {
         pushUnique(f.uri);
@@ -47,8 +48,14 @@ export class BundleDragAndDropController implements vscode.TreeDragAndDropContro
       return;
     }
 
-    await this.model.addUris(uris);
-    vscode.window.setStatusBarMessage(`File Bundle: Added ${uris.length} file(s)`, 2000);
+    const targetGroupId =
+      target instanceof BundleGroupTreeItem ? target.group.id :
+      target instanceof BundleTreeItem ? target.groupId :
+      this.model.activeGroupId;
+
+    const group = await this.model.addUris(uris, targetGroupId);
+    if (!group) return;
+    vscode.window.setStatusBarMessage(`File Bundle: Added ${uris.length} file(s) to "${group.name}"`, 2000);
 
     function pushUnique(u: vscode.Uri) {
       if (u.scheme !== 'file') return;

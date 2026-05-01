@@ -1,40 +1,8 @@
 "use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BundleDragAndDropController = void 0;
-const vscode = __importStar(require("vscode"));
+const vscode = require("vscode");
+const tree_1 = require("./tree");
 /** Drag-and-drop controller for the native TreeView. */
 class BundleDragAndDropController {
     model;
@@ -51,7 +19,7 @@ class BundleDragAndDropController {
     dispose() {
         // nothing to clean up; method present to satisfy interface
     }
-    async handleDrop(_target, dataTransfer, _token) {
+    async handleDrop(target, dataTransfer, _token) {
         const uris = [];
         const seen = new Set();
         // 1) text/uri-list (primary MIME from VS Code Explorer)
@@ -63,7 +31,7 @@ class BundleDragAndDropController {
             }
         }
         // 2) "files" from external drag sources
-        dataTransfer.forEach((item, mime) => {
+        dataTransfer.forEach((item) => {
             const f = item.asFile();
             if (f?.uri) {
                 pushUnique(f.uri);
@@ -73,8 +41,13 @@ class BundleDragAndDropController {
             vscode.window.showWarningMessage('File Bundle: No files detected in drop.');
             return;
         }
-        await this.model.addUris(uris);
-        vscode.window.setStatusBarMessage(`File Bundle: Added ${uris.length} file(s)`, 2000);
+        const targetGroupId = target instanceof tree_1.BundleGroupTreeItem ? target.group.id :
+            target instanceof tree_1.BundleTreeItem ? target.groupId :
+                this.model.activeGroupId;
+        const group = await this.model.addUris(uris, targetGroupId);
+        if (!group)
+            return;
+        vscode.window.setStatusBarMessage(`File Bundle: Added ${uris.length} file(s) to "${group.name}"`, 2000);
         function pushUnique(u) {
             if (u.scheme !== 'file')
                 return;
