@@ -24,9 +24,9 @@ async function activate(context) {
     context.subscriptions.push(treeView, provider, dnd);
     context.subscriptions.push(model.onDidChange(refreshSummary));
     context.subscriptions.push(treeView.onDidChangeSelection(async (event) => {
-        const selectedGroupId = getGroupIdFromNode(event.selection[0]);
-        if (selectedGroupId && selectedGroupId !== model.activeGroupId) {
-            await model.setActiveGroup(selectedGroupId);
+        const selectedGroupIds = getGroupIdsFromNodes(event.selection);
+        if (selectedGroupIds.length && !sameGroupIds(selectedGroupIds, model.activeGroupIds)) {
+            await model.setActiveGroups(selectedGroupIds);
         }
     }));
     await refreshSummary();
@@ -127,15 +127,34 @@ async function activate(context) {
             await model.removeUris(uris, groupId);
         }
     }), vscode.commands.registerCommand('fileBundle.generateOutput', async (item) => {
-        const group = resolveGroup(model, item);
-        if (!group) {
+        const groups = resolveGroups(model, item);
+        if (!groups.length) {
             vscode.window.showWarningMessage('File Bundle: No bundle group selected.');
             return;
         }
         const cfg = getConfig();
-        const text = await (0, output_1.buildBundledText)(group.entries, cfg);
+        const text = await buildBundledTextForGroups(groups, cfg);
         await (0, output_1.showOutput)(text, cfg);
     }), vscode.commands.registerCommand('fileBundle.copyOutput', async (item) => {
+        const groups = resolveGroups(model, item);
+        if (!groups.length) {
+            vscode.window.showWarningMessage('File Bundle: No bundle group selected.');
+            return;
+        }
+        const cfg = getConfig();
+        const text = await buildBundledTextForGroups(groups, cfg);
+        await vscode.env.clipboard.writeText(text);
+        vscode.window.showInformationMessage(`File Bundle: copied ${formatGroupNames(groups)}.`);
+    }), vscode.commands.registerCommand('fileBundle.exportOutput', async (item) => {
+        const groups = resolveGroups(model, item);
+        if (!groups.length) {
+            vscode.window.showWarningMessage('File Bundle: No bundle group selected.');
+            return;
+        }
+        const cfg = getConfig();
+        const text = await buildBundledTextForGroups(groups, cfg);
+        await (0, output_1.exportBundledText)(text);
+    }), vscode.commands.registerCommand('fileBundle.copyBundle', async (item) => {
         const group = resolveGroup(model, item);
         if (!group) {
             vscode.window.showWarningMessage('File Bundle: No bundle group selected.');
@@ -144,16 +163,7 @@ async function activate(context) {
         const cfg = getConfig();
         const text = await (0, output_1.buildBundledText)(group.entries, cfg);
         await vscode.env.clipboard.writeText(text);
-        vscode.window.showInformationMessage(`File Bundle: copied ${group.entries.length} file(s) from "${group.name}".`);
-    }), vscode.commands.registerCommand('fileBundle.exportOutput', async (item) => {
-        const group = resolveGroup(model, item);
-        if (!group) {
-            vscode.window.showWarningMessage('File Bundle: No bundle group selected.');
-            return;
-        }
-        const cfg = getConfig();
-        const text = await (0, output_1.buildBundledText)(group.entries, cfg);
-        await (0, output_1.exportBundledText)(text);
+        vscode.window.showInformationMessage(`File Bundle: copied "${group.name}".`);
     }));
 }
 function getConfig() {
@@ -177,32 +187,32 @@ function createSummaryRefresher(treeView, model) {
     return async () => {
         const runToken = ++token;
         const groupCount = model.groups.length;
-        const activeGroup = model.activeGroup;
-        const entries = model.entries.slice();
+        const activeGroups = model.activeGroups;
+        const entries = activeGroups.flatMap(group => group.entries);
         if (!groupCount) {
-            treeView.message = 'No bundle groups yet. Create one or add files.';
+            treeView.message = 'No bundle groups yet. Create one from the toolbar, then drag files in or use Add Files.';
             return;
         }
-        if (!activeGroup) {
-            treeView.message = `${groupCount} bundle group(s) | Select a bundle group.`;
+        if (!activeGroups.length) {
+            treeView.message = `${groupCount} bundle group(s) | Pick one or more groups to make active.`;
             return;
         }
         if (!entries.length) {
-            treeView.message = `${groupCount} bundle group(s) | Active: ${activeGroup.name} | No files yet.`;
+            treeView.message = `${groupCount} bundle group(s) | Active: ${formatGroupNames(activeGroups)} | Empty. Drop files here or use Add Files.`;
             return;
         }
-        treeView.message = `${groupCount} bundle group(s) | Active: ${activeGroup.name} | Calculating stats for ${entries.length} file(s)...`;
+        treeView.message = `${groupCount} bundle group(s) | Active: ${formatGroupNames(activeGroups)} | Calculating bundle summary...`;
         try {
             const stats = await (0, stats_1.collectBundleStats)(entries);
             if (token !== runToken)
                 return; // superseded by a later run
-            treeView.message = `${groupCount} bundle group(s) | Active: ${activeGroup.name} | ${(0, stats_1.formatBundleSummary)(stats)}`;
+            treeView.message = `${groupCount} bundle group(s) | Active: ${formatGroupNames(activeGroups)} | ${(0, stats_1.formatBundleSummary)(stats)}`;
         }
         catch (err) {
             console.error('File Bundle: failed to update summary bar', err);
             if (token !== runToken)
                 return;
-            treeView.message = `${groupCount} bundle group(s) | Active: ${activeGroup.name} | ${entries.length} file(s) | stats unavailable`;
+            treeView.message = `${groupCount} bundle group(s) | Active: ${formatGroupNames(activeGroups)} | ${entries.length} file(s) | summary unavailable`;
         }
     };
 }
@@ -215,12 +225,55 @@ function resolveGroup(model, item) {
     }
     return model.activeGroup;
 }
-function getGroupIdFromNode(item) {
-    if (item instanceof tree_1.BundleGroupTreeItem)
-        return item.group.id;
-    if (item instanceof tree_1.BundleTreeItem)
-        return item.groupId;
-    return undefined;
+function resolveGroups(model, item) {
+    const group = resolveGroup(model, item);
+    return group ? [group] : [...model.activeGroups];
+}
+function getGroupIdsFromNodes(items) {
+    const seen = new Set();
+    const groupIds = [];
+    for (const item of items) {
+        const groupId = item instanceof tree_1.BundleGroupTreeItem ? item.group.id : item instanceof tree_1.BundleTreeItem ? item.groupId : undefined;
+        if (!groupId || seen.has(groupId))
+            continue;
+        seen.add(groupId);
+        groupIds.push(groupId);
+    }
+    return groupIds;
+}
+function formatGroupNames(groups) {
+    if (!groups.length)
+        return 'No bundle selected';
+    if (groups.length === 1)
+        return groups[0].name;
+    const names = groups.map(group => group.name);
+    if (names.length <= 3)
+        return `${names.join(', ')}`;
+    return `${names.slice(0, 2).join(', ')} +${names.length - 2} more`;
+}
+function sameGroupIds(left, right) {
+    if (left.length !== right.length)
+        return false;
+    return left.every((groupId, index) => groupId === right[index]);
+}
+async function buildBundledTextForGroups(groups, cfg) {
+    if (groups.length === 1) {
+        return await (0, output_1.buildBundledText)(groups[0].entries, cfg);
+    }
+    const { preamble, postamble, ...bodyCfg } = cfg;
+    const chunks = [];
+    if (preamble) {
+        chunks.push(preamble.trimEnd());
+    }
+    for (const group of groups) {
+        const text = await (0, output_1.buildBundledText)(group.entries, { ...bodyCfg, preamble: '', postamble: '' });
+        const chunk = text.trim();
+        chunks.push(`# ${group.name}\n\n${chunk || '[no files]'}`);
+    }
+    if (postamble) {
+        chunks.push(postamble.trimStart());
+    }
+    return chunks.join('\n\n');
 }
 async function pickGroup(model, placeHolder) {
     if (!model.groups.length) {
@@ -229,7 +282,7 @@ async function pickGroup(model, placeHolder) {
     }
     const picked = await vscode.window.showQuickPick(model.groups.map(group => ({
         label: group.name,
-        description: `${group.entries.length} file(s)${group.id === model.activeGroupId ? ' • active' : ''}`,
+        description: `${group.entries.length} file(s)${model.activeGroupIds.includes(group.id) ? ' • active' : ''}`,
         group
     })), { placeHolder });
     return picked?.group;

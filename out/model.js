@@ -9,23 +9,27 @@ const LEGACY_STORAGE_KEY = 'fileBundle.entries.v2';
 class BundleModel {
     state;
     _groups = [];
-    _activeGroupId;
+    _activeGroupIds = [];
     _onDidChange = new vscode.EventEmitter();
     onDidChange = this._onDidChange.event;
     constructor(state) {
         this.state = state;
     }
     get groups() { return this._groups; }
-    get activeGroupId() { return this._activeGroupId; }
+    get activeGroupIds() { return this._activeGroupIds; }
+    get activeGroupId() { return this._activeGroupIds[0]; }
+    get activeGroups() {
+        return this._activeGroupIds.map(groupId => this.getGroup(groupId)).filter((group) => !!group);
+    }
     get activeGroup() {
-        return this._activeGroupId ? this.getGroup(this._activeGroupId) : undefined;
+        return this.activeGroups[0];
     }
     get entries() { return this.activeGroup?.entries ?? []; }
     async load() {
         const stored = this.state.get(STORAGE_KEY);
         if (stored?.groups?.length) {
             this._groups = stored.groups;
-            this._activeGroupId = this.resolveActiveGroupId(stored.activeGroupId);
+            this._activeGroupIds = this.resolveActiveGroupIds(stored.activeGroupIds ?? (stored.activeGroupId ? [stored.activeGroupId] : []));
             this._onDidChange.fire();
             return;
         }
@@ -33,18 +37,21 @@ class BundleModel {
         if (legacyEntries.length) {
             const group = this.makeGroup(this.getNextGroupName(), legacyEntries);
             this._groups = [group];
-            this._activeGroupId = group.id;
+            this._activeGroupIds = [group.id];
             await this.save();
             await this.state.update(LEGACY_STORAGE_KEY, undefined);
             return;
         }
         this._groups = [];
-        this._activeGroupId = undefined;
+        this._activeGroupIds = [];
         this._onDidChange.fire();
     }
     async save() {
+        const activeGroupIds = this.resolveActiveGroupIds(this._activeGroupIds);
+        this._activeGroupIds = activeGroupIds;
         await this.state.update(STORAGE_KEY, {
-            activeGroupId: this._activeGroupId,
+            activeGroupId: activeGroupIds[0],
+            activeGroupIds,
             groups: this._groups
         });
         this._onDidChange.fire();
@@ -63,7 +70,7 @@ class BundleModel {
     async createGroup(name) {
         const group = this.makeGroup(name?.trim() || this.getNextGroupName(), []);
         this._groups.push(group);
-        this._activeGroupId = group.id;
+        this._activeGroupIds = [group.id];
         await this.save();
         return group;
     }
@@ -76,9 +83,13 @@ class BundleModel {
         await this.save();
     }
     async setActiveGroup(groupId) {
-        if (!this.getGroup(groupId) || this._activeGroupId === groupId)
+        await this.setActiveGroups([groupId]);
+    }
+    async setActiveGroups(groupIds) {
+        const next = this.resolveActiveGroupIds(groupIds);
+        if (sameGroupIds(this._activeGroupIds, next))
             return;
-        this._activeGroupId = groupId;
+        this._activeGroupIds = next;
         await this.save();
     }
     async deleteGroup(groupId) {
@@ -86,19 +97,29 @@ class BundleModel {
         if (index < 0)
             return;
         this._groups.splice(index, 1);
-        if (this._activeGroupId === groupId) {
-            this._activeGroupId = this._groups[Math.min(index, this._groups.length - 1)]?.id;
+        this._activeGroupIds = this._activeGroupIds.filter(id => id !== groupId);
+        if (!this._activeGroupIds.length && this._groups.length) {
+            this._activeGroupIds = [this._groups[Math.min(index, this._groups.length - 1)].id];
         }
         await this.save();
     }
-    async clear(groupId = this._activeGroupId) {
-        const group = groupId ? this.getGroup(groupId) : undefined;
-        if (!group)
+    async clear(groupId) {
+        const targetIds = groupId ? [groupId] : this._activeGroupIds;
+        const cleared = new Set();
+        for (const id of targetIds) {
+            if (cleared.has(id))
+                continue;
+            const group = this.getGroup(id);
+            if (!group)
+                continue;
+            group.entries = [];
+            cleared.add(id);
+        }
+        if (!cleared.size)
             return;
-        group.entries = [];
         await this.save();
     }
-    async addUris(uris, groupId = this._activeGroupId) {
+    async addUris(uris, groupId = this.activeGroupId) {
         const group = await this.resolveTargetGroup(groupId);
         if (!group)
             return undefined;
@@ -125,7 +146,7 @@ class BundleModel {
         await this.save();
         return group;
     }
-    async removeUris(uris, groupId = this._activeGroupId) {
+    async removeUris(uris, groupId = this.activeGroupId) {
         const group = groupId ? this.getGroup(groupId) : undefined;
         if (!group)
             return;
@@ -133,10 +154,23 @@ class BundleModel {
         group.entries = group.entries.filter(e => !remove.has(e.key));
         await this.save();
     }
-    resolveActiveGroupId(groupId) {
-        if (groupId && this.getGroup(groupId))
-            return groupId;
-        return this._groups[0]?.id;
+    resolveActiveGroupIds(groupIds) {
+        const seen = new Set();
+        const next = [];
+        for (const groupId of groupIds) {
+            if (!groupId || seen.has(groupId))
+                continue;
+            if (!this.getGroup(groupId))
+                continue;
+            seen.add(groupId);
+            next.push(groupId);
+        }
+        if (!next.length) {
+            const fallback = this._groups[0]?.id;
+            if (fallback)
+                next.push(fallback);
+        }
+        return next;
     }
     async resolveTargetGroup(groupId) {
         const existing = groupId ? this.getGroup(groupId) : undefined;
@@ -144,7 +178,7 @@ class BundleModel {
             return existing;
         if (this._groups.length > 0) {
             const fallback = this.activeGroup ?? this._groups[0];
-            this._activeGroupId = fallback.id;
+            this._activeGroupIds = [fallback.id];
             return fallback;
         }
         return await this.createGroup();
@@ -159,4 +193,9 @@ class BundleModel {
     }
 }
 exports.BundleModel = BundleModel;
+function sameGroupIds(left, right) {
+    if (left.length !== right.length)
+        return false;
+    return left.every((groupId, index) => groupId === right[index]);
+}
 //# sourceMappingURL=model.js.map

@@ -8,9 +8,9 @@ export class BundleGroupTreeItem extends vscode.TreeItem {
 
     this.id = `group:${group.id}`;
     this.contextValue = 'fileBundleGroup';
-    this.tooltip = `${group.name}\n${group.entries.length} file(s)`;
-    this.description = `${group.entries.length} file(s)${active ? ' • active' : ''}`;
-    this.command = { command: 'fileBundle.setActiveGroup', title: 'Set Active Bundle', arguments: [this] };
+    this.iconPath = new vscode.ThemeIcon(active ? 'check' : 'folder');
+    this.tooltip = `${group.name}\n${active ? 'Active bundle' : 'Inactive bundle'}\n${group.entries.length} file(s)\nClick to activate. Ctrl/Cmd+click to activate several.`;
+    this.description = active ? `Active | ${group.entries.length} file(s)` : `${group.entries.length} file(s)`;
   }
 }
 
@@ -62,7 +62,7 @@ export class BundleTreeDataProvider implements vscode.TreeDataProvider<BundleTre
       return this.model.groups
         .slice()
         .sort((a, b) => a.createdAt - b.createdAt)
-        .map(group => new BundleGroupTreeItem(group, group.id === this.model.activeGroupId));
+        .map(group => new BundleGroupTreeItem(group, this.model.activeGroupIds.includes(group.id)));
     }
 
     if (element instanceof BundleGroupTreeItem) {

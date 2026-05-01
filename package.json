@@ -2,8 +2,8 @@
   "name": "file-bundle",
   "displayName": "File Bundle",
   "description": "Native TreeView: drag-and-drop files, then bundle contents into one text output.",
-  "version": "0.1.0",
-  "publisher": "your-name",
+  "version": "0.2.0",
+  "publisher": "yuusya-Isami",
   "engines": {
     "vscode": "^1.106.0"
   },
@@ -21,6 +21,7 @@
     "onCommand:fileBundle.remove",
     "onCommand:fileBundle.generateOutput",
     "onCommand:fileBundle.copyOutput",
+    "onCommand:fileBundle.copyBundle",
     "onCommand:fileBundle.exportOutput",
     "onCommand:fileBundle.addToBundle"
   ],
@@ -46,18 +47,18 @@
     "viewsWelcome": [
       {
         "view": "fileBundleView",
-        "contents": "Create a bundle group, then drop files here or right-click in Explorer and choose 'Add to File Bundle'.\\n\\n[$(new-folder) New Bundle Group](command:fileBundle.createGroup)\\n\\n[$(add) Add Files](command:fileBundle.addFiles)\\n\\n[$(copy) Copy Active Bundle](command:fileBundle.copyOutput)\\n\\n[$(output) Generate Active Bundle](command:fileBundle.generateOutput)"
+        "contents": "Start here:\n\n1. Create a bundle group.\n2. Ctrl/Cmd+click multiple groups to activate them together.\n3. Drag files into the active group(s), or use Add Files.\n\n[$(new-folder) Create Bundle Group](command:fileBundle.createGroup)\n\n[$(add) Add Files to Bundle](command:fileBundle.addFiles)\n\n[$(output) Generate Active Bundles](command:fileBundle.generateOutput)\n\n[$(copy) Copy Active Bundles](command:fileBundle.copyOutput)"
       }
     ],
     "commands": [
       {
         "command": "fileBundle.createGroup",
-        "title": "New Bundle Group",
+        "title": "Create Bundle Group",
         "icon": "$(new-folder)"
       },
       {
         "command": "fileBundle.addFiles",
-        "title": "Add Files...",
+        "title": "Add Files to Bundle...",
         "icon": "$(add)"
       },
       {
@@ -67,7 +68,7 @@
       },
       {
         "command": "fileBundle.setActiveGroup",
-        "title": "Set Active Bundle"
+        "title": "Make Active Bundle"
       },
       {
         "command": "fileBundle.renameGroup",
@@ -84,22 +85,26 @@
       },
       {
         "command": "fileBundle.generateOutput",
-        "title": "Generate Output",
+        "title": "Generate Active Bundles",
         "icon": "$(output)"
       },
       {
         "command": "fileBundle.copyOutput",
-        "title": "Copy to Clipboard",
+        "title": "Copy Active Bundles",
         "icon": "$(copy)"
       },
       {
+        "command": "fileBundle.copyBundle",
+        "title": "Copy This Bundle"
+      },
+      {
         "command": "fileBundle.exportOutput",
-        "title": "Export to File...",
+        "title": "Export Active Bundles...",
         "icon": "$(export)"
       },
       {
         "command": "fileBundle.addToBundle",
-        "title": "Add to File Bundle"
+        "title": "Add File to Bundle"
       }
     ],
     "menus": {
@@ -155,6 +160,11 @@
           "command": "fileBundle.deleteGroup",
           "when": "view == fileBundleView && viewItem == fileBundleGroup",
           "group": "2_manage@2"
+        },
+        {
+          "command": "fileBundle.copyBundle",
+          "when": "view == fileBundleView && viewItem == fileBundleGroup",
+          "group": "3_copy@1"
         },
         {
           "command": "fileBundle.remove",
