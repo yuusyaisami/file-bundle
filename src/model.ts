@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
 import { normalizeFsKey } from './util';
 
@@ -181,7 +182,7 @@ export class BundleModel {
 
   private makeGroup(name: string, entries: StoredEntry[]): StoredGroup {
     return {
-      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      id: randomUUID(),
       name,
       createdAt: Date.now(),
       entries: entries.slice()

@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BundleModel = void 0;
+const crypto_1 = require("crypto");
 const vscode = require("vscode");
 const util_1 = require("./util");
 const STORAGE_KEY = 'fileBundle.groups.v1';
@@ -150,7 +151,7 @@ class BundleModel {
     }
     makeGroup(name, entries) {
         return {
-            id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+            id: (0, crypto_1.randomUUID)(),
             name,
             createdAt: Date.now(),
             entries: entries.slice()
