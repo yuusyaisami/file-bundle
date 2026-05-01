@@ -1,14 +1,26 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { BundleModel, StoredEntry } from './model';
+import { BundleModel, StoredGroup } from './model';
+
+export class BundleGroupTreeItem extends vscode.TreeItem {
+  constructor(public readonly group: StoredGroup, active: boolean) {
+    super(group.name, active ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+
+    this.id = `group:${group.id}`;
+    this.contextValue = 'fileBundleGroup';
+    this.tooltip = `${group.name}\n${group.entries.length} file(s)`;
+    this.description = `${group.entries.length} file(s)${active ? ' • active' : ''}`;
+    this.command = { command: 'fileBundle.setActiveGroup', title: 'Set Active Bundle', arguments: [this] };
+  }
+}
 
 export class BundleTreeItem extends vscode.TreeItem {
-  constructor(public readonly uri: vscode.Uri) {
+  constructor(public readonly groupId: string, public readonly uri: vscode.Uri) {
     // Use the file name as the label.
     const fileName = path.basename(uri.fsPath);
     super(fileName, vscode.TreeItemCollapsibleState.None);
     
-    this.id = uri.toString();
+    this.id = `file:${groupId}:${uri.toString()}`;
     this.resourceUri = uri;  // VS Code applies file icons automatically.
     this.contextValue = 'fileBundleItem';
     this.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };
@@ -25,7 +37,9 @@ export class BundleTreeItem extends vscode.TreeItem {
   }
 }
 
-export class BundleTreeDataProvider implements vscode.TreeDataProvider<BundleTreeItem>, vscode.Disposable {
+export type BundleTreeNode = BundleGroupTreeItem | BundleTreeItem;
+
+export class BundleTreeDataProvider implements vscode.TreeDataProvider<BundleTreeNode>, vscode.Disposable {
   private readonly _onDidChangeTreeData = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
   private readonly sub: vscode.Disposable;
@@ -39,15 +53,25 @@ export class BundleTreeDataProvider implements vscode.TreeDataProvider<BundleTre
     this._onDidChangeTreeData.dispose();
   }
 
-  getTreeItem(element: BundleTreeItem): vscode.TreeItem {
+  getTreeItem(element: BundleTreeNode): vscode.TreeItem {
     return element;
   }
 
-  getChildren(): vscode.ProviderResult<BundleTreeItem[]> {
-    // Keep the insertion order visible.
-    return this.model.entries
-      .slice()
-      .sort((a, b) => a.addedAt - b.addedAt)
-      .map(e => new BundleTreeItem(vscode.Uri.parse(e.uri)));
+  getChildren(element?: BundleTreeNode): vscode.ProviderResult<BundleTreeNode[]> {
+    if (!element) {
+      return this.model.groups
+        .slice()
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .map(group => new BundleGroupTreeItem(group, group.id === this.model.activeGroupId));
+    }
+
+    if (element instanceof BundleGroupTreeItem) {
+      return element.group.entries
+        .slice()
+        .sort((a, b) => a.addedAt - b.addedAt)
+        .map(entry => new BundleTreeItem(element.group.id, vscode.Uri.parse(entry.uri)));
+    }
+
+    return [];
   }
 }

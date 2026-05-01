@@ -12,8 +12,12 @@
   ],
   "activationEvents": [
     "onView:fileBundleView",
+    "onCommand:fileBundle.createGroup",
     "onCommand:fileBundle.addFiles",
     "onCommand:fileBundle.clear",
+    "onCommand:fileBundle.setActiveGroup",
+    "onCommand:fileBundle.renameGroup",
+    "onCommand:fileBundle.deleteGroup",
     "onCommand:fileBundle.remove",
     "onCommand:fileBundle.generateOutput",
     "onCommand:fileBundle.copyOutput",
@@ -35,17 +39,22 @@
       "fileBundle": [
         {
           "id": "fileBundleView",
-          "name": "Bundle"
+          "name": "Bundles"
         }
       ]
     },
     "viewsWelcome": [
       {
         "view": "fileBundleView",
-        "contents": "Drop files here or right-click in Explorer and choose 'Add to File Bundle'.\\n\\n[$(add) Add Files](command:fileBundle.addFiles)\\n\\n[$(copy) Copy to Clipboard](command:fileBundle.copyOutput)\\n\\n[$(output) Generate Output](command:fileBundle.generateOutput)"
+        "contents": "Create a bundle group, then drop files here or right-click in Explorer and choose 'Add to File Bundle'.\\n\\n[$(new-folder) New Bundle Group](command:fileBundle.createGroup)\\n\\n[$(add) Add Files](command:fileBundle.addFiles)\\n\\n[$(copy) Copy Active Bundle](command:fileBundle.copyOutput)\\n\\n[$(output) Generate Active Bundle](command:fileBundle.generateOutput)"
       }
     ],
     "commands": [
+      {
+        "command": "fileBundle.createGroup",
+        "title": "New Bundle Group",
+        "icon": "$(new-folder)"
+      },
       {
         "command": "fileBundle.addFiles",
         "title": "Add Files...",
@@ -53,8 +62,20 @@
       },
       {
         "command": "fileBundle.clear",
-        "title": "Clear All",
+        "title": "Clear Active Bundle",
         "icon": "$(clear-all)"
+      },
+      {
+        "command": "fileBundle.setActiveGroup",
+        "title": "Set Active Bundle"
+      },
+      {
+        "command": "fileBundle.renameGroup",
+        "title": "Rename Bundle Group"
+      },
+      {
+        "command": "fileBundle.deleteGroup",
+        "title": "Delete Bundle Group"
       },
       {
         "command": "fileBundle.remove",
@@ -84,19 +105,24 @@
     "menus": {
       "view/title": [
         {
-          "command": "fileBundle.addFiles",
+          "command": "fileBundle.createGroup",
           "when": "view == fileBundleView",
           "group": "navigation@1"
         },
         {
-          "command": "fileBundle.copyOutput",
+          "command": "fileBundle.addFiles",
           "when": "view == fileBundleView",
           "group": "navigation@2"
         },
         {
-          "command": "fileBundle.generateOutput",
+          "command": "fileBundle.copyOutput",
           "when": "view == fileBundleView",
           "group": "navigation@3"
+        },
+        {
+          "command": "fileBundle.generateOutput",
+          "when": "view == fileBundleView",
+          "group": "navigation@4"
         },
         {
           "command": "fileBundle.exportOutput",
@@ -110,6 +136,26 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "fileBundle.setActiveGroup",
+          "when": "view == fileBundleView && viewItem == fileBundleGroup",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fileBundle.renameGroup",
+          "when": "view == fileBundleView && viewItem == fileBundleGroup",
+          "group": "navigation@2"
+        },
+        {
+          "command": "fileBundle.clear",
+          "when": "view == fileBundleView && viewItem == fileBundleGroup",
+          "group": "2_manage@1"
+        },
+        {
+          "command": "fileBundle.deleteGroup",
+          "when": "view == fileBundleView && viewItem == fileBundleGroup",
+          "group": "2_manage@2"
+        },
         {
           "command": "fileBundle.remove",
           "when": "view == fileBundleView && viewItem == fileBundleItem",
