@@ -37,3 +37,14 @@ Each file becomes a fenced block:
 <full file content or a placeholder like "[binary (skipped)]">
 ```
 ```
+
+## Code Volume (LOC)
+
+As of 2026-11-30, tracked source files on the default branch were counted with `cloc 1.98`. Blank and comment lines, Markdown, configuration/data files, binaries, and generated files under `out/` are excluded.
+
+| Language | Code lines |
+| --- | ---: |
+| TypeScript | 840 |
+| JavaScript | 27 |
+
+LOC is a source-line count and does not equal the number of logical program steps.
